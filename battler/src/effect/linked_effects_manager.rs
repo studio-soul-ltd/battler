@@ -23,6 +23,7 @@ use crate::{
 /// Object for managing applied effects in battle and how they link to one another.
 ///
 /// A linked effect ends when another effect ends. Linking always goes both ways.
+#[derive(Clone)]
 pub struct LinkedEffectsManager {
     effects: HashMap<u32, AppliedEffectHandle>,
 }

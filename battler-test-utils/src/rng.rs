@@ -14,6 +14,7 @@ use battler_prng::{
 };
 
 /// A controlled random number generator, for tests that need fine-grained control over battle RNG.
+#[derive(Clone)]
 pub struct ControlledRandomNumberGenerator {
     count: usize,
     fake_values: HashMap<usize, u64>,
@@ -48,6 +49,10 @@ impl PseudoRandomNumberGenerator for ControlledRandomNumberGenerator {
 
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
+    }
+
+    fn try_clone_box(&self) -> Option<Box<dyn PseudoRandomNumberGenerator>> {
+        Some(Box::new(self.clone()))
     }
 }
 

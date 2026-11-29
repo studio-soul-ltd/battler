@@ -654,6 +654,7 @@ pub struct MonVolatileState {
 }
 
 /// A Mon in a battle, which battles against other Mons.
+#[derive(Clone)]
 pub struct Mon {
     pub player: usize,
     pub side: usize,

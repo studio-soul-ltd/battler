@@ -64,6 +64,7 @@ impl<'s> TryFrom<&'s str> for EventCallbackMapping<'s> {
 }
 
 /// Module for managing fxlang effect programs and their evaluation.
+#[derive(Clone)]
 pub struct EffectManager {
     effects: LruCache<String, Arc<ParsedEffect>>,
     stack: usize,

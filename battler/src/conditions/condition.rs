@@ -8,6 +8,7 @@ use battler_data::{
 use crate::effect::fxlang;
 
 /// An individual condition, which can affect a Mon in a variety of ways.
+#[derive(Clone)]
 pub struct Condition {
     id: Id,
     pub data: ConditionData,
@@ -26,7 +27,7 @@ impl Condition {
     }
 
     /// The name of the condition type, for logging.
-    pub fn condition_type_name(&self) -> &str {
+    pub fn condition_type_name(&self) -> &'static str {
         match self.data.condition_type {
             ConditionType::BuiltIn => "",
             ConditionType::Condition => "condition",

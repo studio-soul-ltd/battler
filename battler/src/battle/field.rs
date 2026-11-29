@@ -105,6 +105,7 @@ pub struct FieldEffectCache {
 /// on.
 ///
 /// Effects can be applied to the entire field, which will affect all Mons.
+#[derive(Clone)]
 pub struct Field {
     pub default_weather: Option<Id>,
     pub default_terrain: Option<Id>,

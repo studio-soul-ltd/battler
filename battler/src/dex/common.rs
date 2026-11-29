@@ -139,15 +139,18 @@ where
 
     /// Retrieves a resource by ID.
     pub fn get_by_id(&self, id: &Id) -> Result<ElementRef<'_, T>> {
-        let real_id = self.resolve_alias(id.clone())?;
         // The borrow checker struggles if we use pattern matching here, so we have to do two
         // lookups.
+        //
+        // Foresight's fork: the cache is checked first (it's keyed by the id asked for, so an
+        // alias is only resolved once, when the resource is first loaded).
         if self.cache.is_cached(id) {
             return self
                 .cache
                 .get(id)
                 .map_err(|err| err.convert_error_with_message(format!("cached resource {id}")));
         }
+        let real_id = self.resolve_alias(id.clone())?;
         self.cache_data(id, &real_id)?;
         self.cache
             .get(id)

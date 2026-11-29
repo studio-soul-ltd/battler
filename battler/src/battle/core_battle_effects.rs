@@ -1279,13 +1279,13 @@ where
 }
 
 mod callbacks {
-    use alloc::{
-        format,
-        vec::Vec,
-    };
+    use alloc::vec::Vec;
 
     use anyhow::Result;
-    use battler_data::Id;
+    use battler_data::{
+        Id,
+        Type,
+    };
 
     use super::{
         AllEffectsTarget,
@@ -1309,6 +1309,34 @@ mod callbacks {
         },
     };
 
+    /// The id of a type's condition (`firetype` for Fire): the same as
+    /// `Id::from(format!("{typ}type"))`, without formatting and normalising a string each time
+    /// (this runs for every type of every Mon on most events).
+    fn type_condition_id(typ: Type) -> Id {
+        Id::from_known(match typ {
+            Type::Normal => "normaltype",
+            Type::Fighting => "fightingtype",
+            Type::Flying => "flyingtype",
+            Type::Poison => "poisontype",
+            Type::Ground => "groundtype",
+            Type::Rock => "rocktype",
+            Type::Bug => "bugtype",
+            Type::Ghost => "ghosttype",
+            Type::Steel => "steeltype",
+            Type::Fire => "firetype",
+            Type::Water => "watertype",
+            Type::Grass => "grasstype",
+            Type::Electric => "electrictype",
+            Type::Psychic => "psychictype",
+            Type::Ice => "icetype",
+            Type::Dragon => "dragontype",
+            Type::Dark => "darktype",
+            Type::Fairy => "fairytype",
+            Type::None => "nonetype",
+            Type::Stellar => "stellartype",
+        })
+    }
+
     fn find_callbacks_on_mon(
         context: &mut Context,
         event: fxlang::BattleEvent,
@@ -1331,7 +1359,7 @@ mod callbacks {
             let types = mon_states::effective_types(&mut context);
             for typ in types {
                 callbacks.push(CallbackHandle::new(
-                    EffectHandle::Condition(Id::from(format!("{typ}type"))),
+                    EffectHandle::Condition(type_condition_id(typ)),
                     event,
                     modifier,
                     origin,
@@ -1350,7 +1378,9 @@ mod callbacks {
                 AppliedEffectLocation::MonStatus(mon),
             ));
         }
-        for volatile in context.mon().volatile_state.volatiles.clone().keys() {
+        // Only the keys are needed (cloning the whole map cloned every effect state too).
+        let volatiles: Vec<Id> = context.mon().volatile_state.volatiles.keys().cloned().collect();
+        for volatile in volatiles.iter() {
             let volatile_status_handle = context.battle_mut().get_effect_handle_by_id(&volatile)?;
             callbacks.push(CallbackHandle::new(
                 volatile_status_handle.clone(),

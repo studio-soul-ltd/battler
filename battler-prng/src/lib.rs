@@ -23,9 +23,20 @@ pub trait PseudoRandomNumberGenerator: Send + Sync {
 
     /// Mutable cast to [`Any`]` for testing.
     fn as_any_mut(&mut self) -> &mut dyn Any;
+
+    /// An exact copy of the generator in its current state, if this generator can be copied.
+    ///
+    /// The copy produces the same sequence from here on as the original. Used to clone a battle
+    /// in progress (`CoreBattle::try_clone` in battler). Generators that can't be copied return
+    /// `None` (the default).
+    #[cfg(feature = "alloc")]
+    fn try_clone_box(&self) -> Option<alloc::boxed::Box<dyn PseudoRandomNumberGenerator>> {
+        None
+    }
 }
 
 /// A real implementation of [`PseudoRandomNumberGenerator`].
+#[derive(Clone)]
 pub struct RealPseudoRandomNumberGenerator {
     initial_seed: u64,
     seed: u64,
@@ -77,6 +88,11 @@ impl PseudoRandomNumberGenerator for RealPseudoRandomNumberGenerator {
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
+
+    #[cfg(feature = "alloc")]
+    fn try_clone_box(&self) -> Option<alloc::boxed::Box<dyn PseudoRandomNumberGenerator>> {
+        Some(alloc::boxed::Box::new(self.clone()))
+    }
 }
 
 #[cfg(test)]
@@ -85,6 +101,17 @@ mod prng_test {
         PseudoRandomNumberGenerator,
         RealPseudoRandomNumberGenerator,
     };
+
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn clone_continues_the_same_sequence() {
+        let mut prng = RealPseudoRandomNumberGenerator::new(Some(99));
+        prng.next();
+        let mut copy = prng.try_clone_box().unwrap();
+        for _ in 0..10 {
+            assert_eq!(prng.next(), copy.next());
+        }
+    }
 
     #[test]
     fn stores_initial_seed() {

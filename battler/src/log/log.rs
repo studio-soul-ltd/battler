@@ -211,6 +211,7 @@ impl Display for BattleLogEntryMut<'_> {
 ///
 /// The log also keeps track of reads. Once a log is read out using [`Self::read_out`], it will not
 /// be read out again.
+#[derive(Clone)]
 pub struct BattleLog {
     last_read: usize,
     committed_logs: Vec<String>,

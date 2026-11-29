@@ -140,6 +140,7 @@ pub use player::{
 };
 pub use queue::BattleQueue;
 pub use registry::{
+    clone_keyed_registry,
     BattleRegistry,
     MonHandle,
     MonRegistry,

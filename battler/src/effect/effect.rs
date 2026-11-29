@@ -1,5 +1,8 @@
 use alloc::{
-    borrow::ToOwned,
+    borrow::{
+        Cow,
+        ToOwned,
+    },
     format,
     string::{
         String,
@@ -434,33 +437,44 @@ impl<'borrow> Effect<'borrow> {
         }
     }
 
-    fn fxlang_id_effect_type_name(&self) -> String {
+    // Rust note (Foresight's fork): `Cow` is "borrowed or owned". Every name but a move
+    // secondary's is a fixed string, so it's borrowed and nothing is allocated for it.
+    fn fxlang_id_effect_type_name(&self) -> Cow<'static, str> {
         match self {
             Self::ActiveMove(_, hit_effect_type) => match hit_effect_type.secondary_index() {
-                None => "move".to_owned(),
+                None => Cow::Borrowed("move"),
                 Some((target, hit, secondary_index)) => {
-                    format!("movesecondary-{hit}-{target}-{secondary_index}")
+                    Cow::Owned(format!("movesecondary-{hit}-{target}-{secondary_index}"))
                 }
             },
-            Self::MoveCondition(_) => "movecondition".to_owned(),
-            Self::InactiveMove(_) => "move".to_owned(),
-            Self::Ability(_) => "ability".to_owned(),
-            Self::AbilityCondition(_) => "abilitycondition".to_owned(),
-            Self::Condition(condition) => condition.condition_type_name().to_owned(),
-            Self::Item(_) => "item".to_owned(),
-            Self::ItemCondition(_) => "itemcondition".to_owned(),
-            Self::Clause(_) => "clause".to_owned(),
-            Self::Species(_) => "species".to_owned(),
-            Self::NonExistent(_) => "condition".to_owned(),
+            Self::MoveCondition(_) => Cow::Borrowed("movecondition"),
+            Self::InactiveMove(_) => Cow::Borrowed("move"),
+            Self::Ability(_) => Cow::Borrowed("ability"),
+            Self::AbilityCondition(_) => Cow::Borrowed("abilitycondition"),
+            Self::Condition(condition) => Cow::Borrowed(condition.condition_type_name()),
+            Self::Item(_) => Cow::Borrowed("item"),
+            Self::ItemCondition(_) => Cow::Borrowed("itemcondition"),
+            Self::Clause(_) => Cow::Borrowed("clause"),
+            Self::Species(_) => Cow::Borrowed("species"),
+            Self::NonExistent(_) => Cow::Borrowed("condition"),
         }
     }
 
     /// The ID of the effect, used for caching fxlang effect callbacks.
+    ///
+    /// Called for every effect on every event, so it's built with one allocation and no
+    /// formatting machinery (the same text as `format!("{prefix}:{id}")`).
     pub fn fxlang_id(&self) -> String {
-        match self.fxlang_id_effect_type_name().as_str() {
-            "" => format!("{}", self.id()),
-            prefix => format!("{prefix}:{}", self.id()),
+        let prefix = self.fxlang_id_effect_type_name();
+        let id: &str = self.id().as_ref();
+        if prefix.is_empty() {
+            return id.to_owned();
         }
+        let mut out = String::with_capacity(prefix.len() + 1 + id.len());
+        out.push_str(&prefix);
+        out.push(':');
+        out.push_str(id);
+        out
     }
 
     /// The underlying move, if any.

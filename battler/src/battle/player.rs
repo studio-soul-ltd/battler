@@ -344,6 +344,7 @@ pub struct PlayerData {
 ///
 /// Shared state for multiple choices in a turn (think of a double battle) ensures that choices do
 /// not overlap with one another in a conflicting way (such as switching a Mon in twice).
+#[derive(Clone)]
 pub struct ChoiceState {
     /// Can the choice be undone?
     pub undo_allowed: bool,
@@ -425,6 +426,7 @@ pub struct PlayerBattleData {
 /// A single player of a battle.
 ///
 /// See [`PlayerData`] for an explanation of what a player represents.
+#[derive(Clone)]
 pub struct Player {
     pub id: String,
     pub name: String,

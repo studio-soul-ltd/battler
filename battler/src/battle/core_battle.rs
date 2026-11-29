@@ -50,6 +50,7 @@ use crate::{
         BattleQueue,
         BattleRegistry,
         BattleType,
+        clone_keyed_registry,
         Context,
         CoreBattleEngineOptions,
         CoreBattleEngineRandomizeBaseDamage,
@@ -139,6 +140,14 @@ impl<'d> PublicCoreBattle<'d> {
     ) -> Result<Self> {
         let internal = CoreBattle::new(options, data, engine_options)?;
         Ok(Self { internal })
+    }
+
+    /// An exact copy of the battle in progress (see [`CoreBattle::try_clone`]): the same
+    /// choices give the copy exactly the same future as the original.
+    pub fn try_clone(&self) -> Result<Self> {
+        Ok(Self {
+            internal: self.internal.try_clone()?,
+        })
     }
 
     /// Updates a player's team.
@@ -257,6 +266,7 @@ impl<'d> PublicCoreBattle<'d> {
 }
 
 /// An entry in the faint queue.
+#[derive(Clone)]
 pub struct FaintEntry {
     pub target: MonHandle,
     pub source: Option<MonHandle>,
@@ -264,6 +274,7 @@ pub struct FaintEntry {
 }
 
 /// An entry in the catch queue.
+#[derive(Clone)]
 pub struct CatchEntry {
     pub target: MonHandle,
     pub player: usize,
@@ -331,6 +342,67 @@ pub struct CoreBattle<'d> {
 
 // Block for constructors.
 impl<'d> CoreBattle<'d> {
+    /// An exact copy of the battle as it is now, including the random number generator's
+    /// state: given the same choices, the copy plays out exactly like the original.
+    ///
+    /// Everything is copied (Mons, moves, the queue, the field, sides, players, effect states,
+    /// the log); the parsed fxlang programs are shared (they're immutable, behind `Arc`), and
+    /// the [`Dex`]'s caches start empty in the copy (they are only caches).
+    ///
+    /// Fails if the random number generator or the clock can't be copied (see
+    /// [`PseudoRandomNumberGenerator::try_clone_box`]) or if a battle object is borrowed right
+    /// now (never the case between calls into the battle).
+    pub fn try_clone(&self) -> Result<Self> {
+        let prng = self
+            .prng
+            .try_clone_box()
+            .ok_or_else(|| general_error("the random number generator can't be cloned"))?;
+        let clock = match &self.clock {
+            None => None,
+            Some(clock) => Some(
+                clock
+                    .try_clone_box()
+                    .ok_or_else(|| general_error("the clock can't be cloned"))?,
+            ),
+        };
+        Ok(Self {
+            log: self.log.clone(),
+            prng,
+            clock,
+            dex: self.dex.clone(),
+            queue: self.queue.clone(),
+            faint_queue: self.faint_queue.clone(),
+            catch_queue: self.catch_queue.clone(),
+            engine_options: self.engine_options.clone(),
+            format: self.format.clone(),
+            field: self.field.clone(),
+            sides: self.sides.clone(),
+            players: self.players.clone(),
+            effect_manager: self.effect_manager.clone(),
+            linked_effects_manager: self.linked_effects_manager.clone(),
+            registry: self.registry.try_clone()?,
+            player_ids: self.player_ids.clone(),
+            effect_handle_cache: self.effect_handle_cache.clone(),
+            outside_conditions: clone_keyed_registry(&self.outside_conditions)?,
+            turn: self.turn,
+            request: self.request.clone(),
+            mid_turn: self.mid_turn,
+            started: self.started,
+            in_pre_battle: self.in_pre_battle,
+            in_residual: self.in_residual,
+            ending: self.ending,
+            ended: self.ended,
+            next_effect_order: self.next_effect_order,
+            next_effect_linked_id: self.next_effect_linked_id,
+            last_move: self.last_move,
+            last_successful_move: self.last_successful_move,
+            last_exited: self.last_exited,
+            last_item_log: self.last_item_log,
+            input_log: self.input_log.clone(),
+            _pin: PhantomPinned,
+        })
+    }
+
     fn new(
         mut options: CoreBattleOptions,
         data: &'d dyn DataStore,

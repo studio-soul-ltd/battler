@@ -158,6 +158,30 @@ impl BattleRegistry {
         Ok(())
     }
 
+    /// An exact copy of the registry: every [`Mon`] and every saved [`Move`], under the same
+    /// handles.
+    ///
+    /// Fails if any element is mutably borrowed right now (a battle at rest has no borrows).
+    pub fn try_clone(&self) -> Result<Self> {
+        let mons = MonRegistry::with_capacity(self.mons.len().max(12));
+        for (i, mon) in self.mons.iter().enumerate() {
+            let mon = mon.map_err(|err| err.convert_error_with_message(format!("mon {i}")))?;
+            // A strong registry hands out handles in order, so registering in order keeps them.
+            let handle = mons.register(Mon::clone(&mon));
+            if handle != MonHandle::from(i) {
+                return Err(general_error(format!(
+                    "cloned mon {i} got handle {handle}"
+                )));
+            }
+        }
+        Ok(Self {
+            mons,
+            last_turn_moves: clone_keyed_registry(&self.last_turn_moves)?,
+            this_turn_moves: clone_keyed_registry(&self.this_turn_moves)?,
+            next_active_move_handle: self.next_active_move_handle,
+        })
+    }
+
     /// Move the registry to the next turn.
     ///
     /// All move objects from last turn are dropped. Moves from this turn are moved to the last turn
@@ -174,4 +198,20 @@ impl BattleRegistry {
         self.this_turn_moves = MoveRegistry::new();
         Ok(())
     }
+}
+
+/// A copy of a [`KeyedRegistry`]: the same keys with cloned values (in a new arena).
+///
+/// Fails if any element is mutably borrowed right now.
+pub fn clone_keyed_registry<K, V>(registry: &KeyedRegistry<K, V>) -> Result<KeyedRegistry<K, V>>
+where
+    K: Eq + core::hash::Hash + Clone + Display,
+    V: Clone,
+{
+    let cloned = KeyedRegistry::with_capacity(registry.len());
+    for (key, value) in registry.iter() {
+        let value = value.map_err(|err| err.convert_error_with_message(format!("element {key}")))?;
+        cloned.register(key.clone(), V::clone(&value));
+    }
+    Ok(cloned)
 }
