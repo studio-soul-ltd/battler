@@ -44,7 +44,7 @@ use battler_data::{
     TechnoBlastData,
     Type,
 };
-use hashbrown::HashMap;
+use crate::common::HashMap;
 use num::traits::{
     WrappingAdd,
     WrappingMul,

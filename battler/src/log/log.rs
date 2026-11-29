@@ -8,9 +8,9 @@ use core::{
     fmt::Display,
 };
 
-use hashbrown::{
+use crate::common::{
     HashMap,
-    hash_map::Entry,
+    Entry,
 };
 use itertools::Itertools;
 

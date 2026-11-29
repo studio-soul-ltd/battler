@@ -1,7 +1,7 @@
 use alloc::string::String;
 
 use battler_data::Id;
-use hashbrown::HashMap;
+use crate::common::HashMap;
 use serde::{
     Deserialize,
     Serialize,

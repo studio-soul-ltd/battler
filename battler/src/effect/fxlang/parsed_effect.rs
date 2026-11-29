@@ -5,9 +5,9 @@ use alloc::string::{
 use core::str::FromStr;
 
 use anyhow::Result;
-use hashbrown::{
+use crate::common::{
     HashMap,
-    hash_map::Entry,
+    Entry,
 };
 use itertools::Itertools;
 

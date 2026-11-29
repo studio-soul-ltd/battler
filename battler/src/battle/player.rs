@@ -29,10 +29,10 @@ use battler_data::{
     ItemInput,
 };
 use battler_prng::rand_util;
-use hashbrown::{
+use crate::common::{
     HashMap,
     HashSet,
-    hash_map::Entry,
+    Entry,
 };
 use itertools::{
     EitherOrBoth,

@@ -1,7 +1,7 @@
 use core::cell::UnsafeCell;
 
 use anyhow::Result;
-use hashbrown::HashMap;
+use crate::common::HashMap;
 use zone_alloc::ElementRefMut;
 
 use crate::{

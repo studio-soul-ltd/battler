@@ -20,6 +20,7 @@ typescript = ["dep:ts-rs", "battler-data/typescript", "battler-choice/typescript
 [dependencies]
 anyhow = { version = "1.0", default-features = false }
 hashbrown = { workspace = true }
+foldhash = { version = "0.2", default-features = false }
 itertools = { version = "0.14", default-features = false, features = ["use_alloc"] }
 num = { version = "0.4", default-features = false }
 once_cell = { version = "1.21", default-features = false, features = ["alloc", "race"] }

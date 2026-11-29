@@ -15,7 +15,7 @@ use battler_data::{
     StatTable,
     Type,
 };
-use hashbrown::HashSet;
+use crate::common::HashSet;
 
 use crate::{
     battle::{
@@ -1165,7 +1165,7 @@ where
     Context: EventContext<'battle, 'data>,
 {
     // Ensure we only decrease the duration of each event once.
-    let mut duration_decreased = HashSet::new();
+    let mut duration_decreased = HashSet::default();
 
     let event_state = fxlang::EventState::default();
     for callback_handle in callbacks {

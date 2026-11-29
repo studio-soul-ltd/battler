@@ -5,7 +5,7 @@ use battler_data::{
     Id,
     MoveData,
 };
-use hashbrown::HashMap;
+use crate::common::HashMap;
 use serde::{
     Deserialize,
     Serialize,

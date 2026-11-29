@@ -34,7 +34,7 @@ use battler_data::{
     ZPower,
 };
 use battler_prng::rand_util;
-use hashbrown::{
+use crate::common::{
     HashMap,
     HashSet,
 };
@@ -3667,8 +3667,9 @@ fn get_species(mut context: FunctionContext) -> Result<Option<Value>> {
 /// @returns {[`ValueType::List`]} A list of all moves.
 /// @returnsitem {[`ValueType::Effect`]}
 fn get_all_moves(mut context: FunctionContext) -> Result<Value> {
-    let mut with_flags = HashSet::default();
-    let mut without_flags = HashSet::default();
+    // The same hasher as the move data's flags (only tested for membership here).
+    let mut with_flags = hashbrown::HashSet::<MoveFlag>::default();
+    let mut without_flags = hashbrown::HashSet::<MoveFlag>::default();
     while let Some(arg) = context.pop_front() {
         match arg
             .string()

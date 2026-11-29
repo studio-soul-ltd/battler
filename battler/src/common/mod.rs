@@ -1,5 +1,6 @@
 mod captures;
 mod clock;
+mod hash;
 mod lru;
 mod maybe_owned;
 mod reference;
@@ -8,6 +9,12 @@ mod test_util;
 
 pub use captures::Captures;
 pub use clock::Clock;
+pub use hash::{
+    Entry,
+    FixedState,
+    HashMap,
+    HashSet,
+};
 #[cfg(feature = "std")]
 pub use clock::system_time_clock::SystemTimeClock;
 pub use lru::{

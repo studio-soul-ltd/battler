@@ -35,7 +35,7 @@ use battler_data::{
     SwitchType,
     Type,
 };
-use hashbrown::{
+use crate::common::{
     HashMap,
     HashSet,
 };

@@ -32,10 +32,10 @@ use battler_prng::{
     PseudoRandomNumberGenerator,
     rand_util,
 };
-use hashbrown::{
+use crate::common::{
     HashMap,
     HashSet,
-    hash_map::Entry,
+    Entry,
 };
 use itertools::Itertools;
 use zone_alloc::{
@@ -1450,7 +1450,7 @@ impl<'d> CoreBattle<'d> {
     fn disambiguate_identical_mon_names(context: &mut Context) -> Result<()> {
         for player in context.battle().player_indices() {
             let mut context = context.player_context(player)?;
-            let mut seen = HashMap::new();
+            let mut seen = HashMap::default();
             for mon in context.player().mon_handles().cloned().collect::<Vec<_>>() {
                 let mut context = context.mon_context(mon)?;
                 match seen.entry(context.mon().name.clone()) {
@@ -2578,7 +2578,7 @@ impl<'d> CoreBattle<'d> {
             return Ok(());
         }
 
-        let mut fainted_count_by_source = HashMap::new();
+        let mut fainted_count_by_source = HashMap::default();
         while let Some(entry) = context.battle_mut().faint_queue.pop_front() {
             let mut context = context.mon_context(entry.target)?;
             if !context.mon().active {

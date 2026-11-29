@@ -40,10 +40,10 @@ use battler_data::{
     ZCrystalSource,
 };
 use battler_prng::rand_util;
-use hashbrown::{
+use crate::common::{
     HashMap,
     HashSet,
-    hash_map::Entry,
+    Entry,
 };
 
 use crate::{
@@ -1482,7 +1482,7 @@ fn move_hit_loop_internal(
     targets: &mut [HitTargetState],
     hits: u8,
 ) -> Result<HashMap<MonHandle, MoveOutcomeOnTarget>> {
-    let mut target_hit_results = HashMap::new();
+    let mut target_hit_results = HashMap::default();
 
     for hit in 0..hits {
         // No more targets.

@@ -7,7 +7,7 @@ use alloc::{
 };
 
 use anyhow::Error;
-use hashbrown::HashMap;
+use crate::common::HashMap;
 use serde::{
     Deserialize,
     Serialize,

@@ -18,10 +18,10 @@ use battler_data::{
     Type,
     ZMoveData,
 };
-use hashbrown::{
+use crate::common::{
     HashMap,
     HashSet,
-    hash_map::Entry,
+    Entry,
 };
 
 use crate::{

@@ -8,7 +8,7 @@ use core::fmt::Debug;
 
 use anyhow::Result;
 use battler_data::Fraction;
-use hashbrown::HashMap;
+use crate::common::HashMap;
 
 use crate::{
     battle::{
