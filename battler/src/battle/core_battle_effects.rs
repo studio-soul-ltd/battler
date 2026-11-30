@@ -1244,6 +1244,7 @@ where
             | AppliedEffectLocation::MonSlotCondition(_, _, mon)
             | AppliedEffectLocation::MonStatus(mon)
             | AppliedEffectLocation::MonSubAbility(mon)
+            | AppliedEffectLocation::MonAffix(mon)
             | AppliedEffectLocation::MonTerastallization(mon)
             | AppliedEffectLocation::MonTerrain(mon)
             | AppliedEffectLocation::MonType(mon)
@@ -1480,6 +1481,18 @@ mod callbacks {
                 modifier,
                 origin,
                 AppliedEffectLocation::Mon(context.mon_handle()),
+            ));
+        }
+
+        // Affixes (Duotone): always on, whatever else happens to the Mon.
+        let affixes = context.mon().affixes.clone();
+        for affix in affixes {
+            callbacks.push(CallbackHandle::new(
+                EffectHandle::Condition(affix),
+                event,
+                modifier,
+                origin,
+                AppliedEffectLocation::MonAffix(mon),
             ));
         }
 

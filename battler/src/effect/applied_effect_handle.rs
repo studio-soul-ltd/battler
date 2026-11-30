@@ -12,6 +12,7 @@ use crate::{
         ActiveMoveEffectStateConnector,
         EffectHandle,
         MonAbilityEffectStateConnector,
+        MonAffixEffectStateConnector,
         MonItemEffectStateConnector,
         MonStatusEffectStateConnector,
         MonTerastallizationEffectStateConnector,
@@ -35,6 +36,8 @@ pub enum AppliedEffectLocation {
     ActiveMove(MoveHandle),
     Mon(MonHandle),
     MonAbility(MonHandle),
+    /// An affix (Duotone) on a Mon.
+    MonAffix(MonHandle),
     MonInactiveMove(MonHandle),
     MonItem(MonHandle),
     MonPseudoWeather(MonHandle),
@@ -76,6 +79,7 @@ impl AppliedEffectLocation {
         match self {
             Self::Mon(mon)
             | Self::MonAbility(mon)
+            | Self::MonAffix(mon)
             | Self::MonItem(mon)
             | Self::MonPseudoWeather(mon)
             | Self::MonSideCondition(_, mon)
@@ -151,6 +155,9 @@ impl AppliedEffectHandle {
             AppliedEffectLocation::MonAbility(mon) | AppliedEffectLocation::MonSubAbility(mon) => {
                 Some(MonAbilityEffectStateConnector::new(mon).make_dynamic())
             }
+            AppliedEffectLocation::MonAffix(mon) => self.effect_handle.try_id().map(|id| {
+                MonAffixEffectStateConnector::new(mon, id.clone()).make_dynamic()
+            }),
             AppliedEffectLocation::MonInactiveMove(_) => None,
             AppliedEffectLocation::MonItem(mon) => {
                 Some(MonItemEffectStateConnector::new(mon).make_dynamic())
@@ -200,6 +207,7 @@ impl AppliedEffectHandle {
             | AppliedEffectLocation::ActiveMove(_)
             | AppliedEffectLocation::Mon(_)
             | AppliedEffectLocation::MonAbility(_)
+            | AppliedEffectLocation::MonAffix(_)
             | AppliedEffectLocation::MonInactiveMove(_)
             | AppliedEffectLocation::MonItem(_)
             | AppliedEffectLocation::MonSubAbility(_)

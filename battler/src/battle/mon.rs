@@ -736,6 +736,11 @@ pub struct Mon {
     pub dynamaxed: bool,
     pub terastallized: Option<Type>,
     pub terastallization_state: fxlang::EffectState,
+
+    /// Affixes (Duotone): conditions on the Mon for the whole battle, in order.
+    pub affixes: Vec<Id>,
+    /// Each affix's effect state (kept across switches, for the whole battle).
+    pub affix_states: HashMap<Id, fxlang::EffectState>,
 }
 
 // Construction and initialization logic.
@@ -806,6 +811,23 @@ impl Mon {
             })
             .map(|ball| Id::from(ball));
 
+        let mut affixes = Vec::with_capacity(data.affixes.len());
+        let mut affix_states = HashMap::default();
+        for affix in &data.affixes {
+            let (id, param) = match affix.split_once(':') {
+                Some((id, param)) => (Id::from(id), Some(param)),
+                None => (Id::from(affix.as_str()), None),
+            };
+            let mut state = fxlang::EffectState::default();
+            if let Some(param) = param {
+                *state.get_mut("param") = fxlang::Value::String(param.to_owned());
+            }
+            if !affix_states.contains_key(&id) {
+                affixes.push(id.clone());
+                affix_states.insert(id, state);
+            }
+        }
+
         Ok(Self {
             player: usize::MAX,
             side: usize::MAX,
@@ -865,6 +887,8 @@ impl Mon {
             dynamaxed: false,
             terastallized: None,
             terastallization_state: fxlang::EffectState::default(),
+            affixes,
+            affix_states,
         })
     }
 
@@ -876,6 +900,12 @@ impl Mon {
         let base_species = context.mon().original_base_species.clone();
         let base_ability = context.mon().original_base_ability.clone();
         Self::set_base_species(context, &base_species, &base_ability)?;
+
+        // Affixes act for their own Mon: `$effect_state.target`.
+        let mon_handle = context.mon_handle();
+        for state in context.mon_mut().affix_states.values_mut() {
+            state.set_target(mon_handle);
+        }
 
         Self::clear_volatile(context, true)?;
         Self::recalculate_base_stats(

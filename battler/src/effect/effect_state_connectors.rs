@@ -287,6 +287,38 @@ impl fxlang::EffectStateConnector for MonVolatileStatusEffectStateConnector {
     }
 }
 
+/// [`EffectStateConnector`][`crate::effect::fxlang::EffectStateConnector`] implementation for an
+/// affix (Duotone) on a Mon.
+#[derive(Debug, Clone)]
+pub struct MonAffixEffectStateConnector {
+    mon: MonHandle,
+    affix: Id,
+}
+
+impl MonAffixEffectStateConnector {
+    pub fn new(mon: MonHandle, affix: Id) -> Self {
+        Self { mon, affix }
+    }
+}
+
+impl fxlang::EffectStateConnector for MonAffixEffectStateConnector {
+    fn exists(&self, context: &mut Context) -> Result<bool> {
+        Ok(context.mon(self.mon)?.affix_states.contains_key(&self.affix))
+    }
+
+    fn get_mut<'a>(&self, context: &'a mut Context) -> Result<Option<&'a mut fxlang::EffectState>> {
+        Ok(context.mon_mut(self.mon)?.affix_states.get_mut(&self.affix))
+    }
+
+    fn applied_effect_location(&self) -> AppliedEffectLocation {
+        AppliedEffectLocation::MonAffix(self.mon)
+    }
+
+    fn make_dynamic(&self) -> fxlang::DynamicEffectStateConnector {
+        fxlang::DynamicEffectStateConnector::new(self.clone())
+    }
+}
+
 /// [`EffectStateConnector`][`crate::effect::fxlang::EffectStateConnector`] implementation for a
 /// condition on a side.
 #[derive(Debug, Clone)]

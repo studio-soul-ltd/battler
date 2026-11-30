@@ -25,6 +25,7 @@ pub use effect_state_connectors::{
     MonTerastallizationEffectStateConnector,
     MonVolatileEffectStateConnector,
     MonVolatileStatusEffectStateConnector,
+    MonAffixEffectStateConnector,
     PseudoWeatherEffectStateConnector,
     SideConditionEffectStateConnector,
     SlotConditionEffectStateConnector,

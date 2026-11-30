@@ -105,4 +105,11 @@ pub struct MonData {
     /// Persistent battle data.
     #[serde(default)]
     pub persistent_battle_data: MonPersistentBattleData,
+    /// Affixes (Duotone): ids of conditions that stay on the Mon for the whole battle, whether it
+    /// is active or not, like a second ability that can't be suppressed, copied or swapped.
+    ///
+    /// Each entry is `condition_id` or `condition_id:param`; the param (e.g. a type) is put in the
+    /// affix's effect state as `param`.
+    #[serde(default)]
+    pub affixes: Vec<String>,
 }
