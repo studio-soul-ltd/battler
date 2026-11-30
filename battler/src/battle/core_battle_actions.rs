@@ -2289,6 +2289,9 @@ fn calculate_recoil_damage(context: &ActiveMoveContext, damage_dealt: u64) -> u1
         None => return 0,
     };
     let base = match recoil.base {
+        // No damage dealt (blocked by Protect, a miss, an immunity) means no recoil, as in the
+        // games; the minimum of 1 below is only for moves that did hit.
+        RecoilBase::Damage if damage_dealt == 0 => return 0,
         RecoilBase::Damage => damage_dealt,
         RecoilBase::UserMaxHp => context.as_mon_context().mon().max_hp as u64,
         RecoilBase::UserBaseMaxHp => context.as_mon_context().mon().base_max_hp as u64,

@@ -121,3 +121,48 @@ fn recoils_based_on_user_hp() {
     .unwrap();
     assert_logs_since_turn_eq(&battle, 1, &expected_logs);
 }
+
+#[test]
+fn no_recoil_when_the_move_is_protected_against() {
+    let attacker: TeamData = serde_json::from_str(
+        r#"{
+            "members": [
+                {
+                    "name": "Slaking",
+                    "species": "Slaking",
+                    "ability": "No Ability",
+                    "moves": ["Double-Edge"],
+                    "nature": "Hardy",
+                    "gender": "M",
+                    "level": 100
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    let defender: TeamData = serde_json::from_str(
+        r#"{
+            "members": [
+                {
+                    "name": "Slaking",
+                    "species": "Slaking",
+                    "ability": "No Ability",
+                    "moves": ["Protect"],
+                    "nature": "Hardy",
+                    "gender": "M",
+                    "level": 100
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+    let mut battle = make_battle(0, attacker, defender).unwrap();
+
+    assert_matches::assert_matches!(battle.start(), Ok(()));
+    assert_matches::assert_matches!(battle.set_player_choice("player-1", "move 0"), Ok(()));
+    assert_matches::assert_matches!(battle.set_player_choice("player-2", "move 0"), Ok(()));
+
+    let log: Vec<&str> = battle.full_log().collect();
+    assert!(log.iter().any(|line| line.contains("activate|mon:Slaking,player-2,1|move:Protect")), "{log:#?}");
+    assert!(!log.iter().any(|line| line.contains("from:Recoil")), "{log:#?}");
+}
