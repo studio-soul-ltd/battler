@@ -338,6 +338,9 @@ pub struct MonSummaryData {
     pub ability: String,
     pub item: Option<String>,
     pub status: Option<String>,
+    /// The status's counter (its effect state's `time`, e.g. Sleep's turns left), if it has one.
+    #[serde(default)]
+    pub status_time: Option<u8>,
     pub hidden_power_type: Type,
     #[serde(default)]
     pub tera_type: Type,
@@ -712,6 +715,7 @@ pub struct Mon {
     pub status_state: fxlang::EffectState,
 
     pub initial_hp: Option<u16>,
+    pub initial_status_time: Option<u8>,
     pub hp: u16,
     pub base_max_hp: u16,
     pub max_hp: u16,
@@ -869,6 +873,7 @@ impl Mon {
                 .map(|status| Id::from(status)),
             status_state: fxlang::EffectState::default(),
             initial_hp: data.persistent_battle_data.hp,
+            initial_status_time: data.persistent_battle_data.status_time,
             hp: 0,
             base_max_hp: 0,
             max_hp: 0,
@@ -959,6 +964,13 @@ impl Mon {
                 Some(mon_handle),
                 None,
             )?;
+            // A status brought in from the team keeps its counter (Sleep's turns left).
+            if let Some(time) = context.mon().initial_status_time {
+                let time = fxlang::Value::UFraction(u64::from(time).into());
+                let state = &mut context.mon_mut().status_state;
+                *state.get_mut("total_time") = time.clone();
+                *state.get_mut("time") = time;
+            }
         }
 
         if context.mon().tera_type == Type::None
@@ -1810,6 +1822,15 @@ impl Mon {
                 .status
                 .as_ref()
                 .map(|status| status.to_string()),
+            status_time: match context.mon().status {
+                Some(_) => context
+                    .mon()
+                    .status_state
+                    .get("time")
+                    .and_then(|time| time.clone().integer_i64().ok())
+                    .map(|time| time.clamp(0, u8::MAX as i64) as u8),
+                None => None,
+            },
             hidden_power_type: context.mon().hidden_power_type,
             tera_type: context.mon().tera_type,
             weight,

@@ -26,6 +26,11 @@ pub struct MonPersistentBattleData {
     #[serde(default)]
     pub move_pp: Vec<u8>,
     pub status: Option<String>,
+    /// Counter of a status that counts down, as its effect state's `time` (Sleep: the turns of
+    /// trying to move left, the waking one included). Without it a Mon that comes in already
+    /// asleep has no counter and never sleeps (`time` undefined); the summary hands it back.
+    #[serde(default)]
+    pub status_time: Option<u8>,
 }
 
 /// Data about a specific Mon on a team.
