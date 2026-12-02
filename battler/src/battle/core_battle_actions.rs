@@ -4414,9 +4414,204 @@ pub fn gain_experience(context: &mut MonContext, exp: u32) -> Result<()> {
     Ok(())
 }
 
+/// Generation V's experience for one Mon (Bulbapedia, "Experience", Generation V formula):
+/// `floor(floor(a * b * L / 5 / s) * ((2L + 10) / (L + Lp + 10))^2.5) + 1`, then × 1.5 for a
+/// Mon from another trainer, then the `ModifyExperience` event (Lucky Egg) and the player's
+/// custom modifier. `a` = 1.5 for a trainer's Mon, `b` its base experience yield, `L` its
+/// level, `Lp` the gaining Mon's level, `s` the share divisor worked out by
+/// [`give_out_experience_gen5`].
+fn calculate_exp_gain_gen5(
+    context: &mut MonContext,
+    fainted_mon_handle: MonHandle,
+    divisor: u32,
+) -> Result<u32> {
+    let mon_level = context.mon().level as u32;
+    let fainted_mon_context = context.as_battle_context_mut().mon_context(fainted_mon_handle)?;
+    let trainer = !fainted_mon_context.player().player_type.wild();
+    let species = fainted_mon_context.mon().base_species.clone();
+    let target_level = fainted_mon_context.mon().level as u32;
+    let base_exp_yield = context
+        .battle()
+        .dex
+        .species
+        .get_by_id(&species)?
+        .data
+        .base_exp_yield as u32;
+    let exp = base_exp_yield * target_level / 5;
+    let exp = if trainer { exp * 3 / 2 } else { exp };
+    let exp = exp / divisor.max(1);
+    // exp × (num / den)^2.5 = sqrt(exp² × num⁵ / den⁵), worked out exactly in integers (the
+    // floor of a square root of a floor is the floor of the square root; `Fraction::sqrt` takes
+    // the root of the numerator and denominator apart, which is far off for small numbers).
+    let num = (2 * target_level + 10) as u128;
+    let den = (target_level + mon_level + 10) as u128;
+    let exp = (exp as u128 * exp as u128 * num.pow(5) / den.pow(5)).isqrt() as u32 + 1;
+    let exp = if context.mon().different_original_trainer {
+        exp * 3 / 2
+    } else {
+        exp
+    };
+    let exp = core_battle_effects::run_event_with_relay::<_, u32>(
+        context,
+        fxlang::BattleEvent::ModifyExperience,
+        exp,
+    );
+    let exp = Fraction::from(exp)
+        * context
+            .player()
+            .player_options
+            .experience
+            .custom_modifier
+            .unwrap_or(Fraction::from(1u32));
+    Ok(exp.floor())
+}
+
+/// Adds the fainted Mon's EV yield to a Mon gaining experience from it.
+fn gain_evs_from(context: &mut MonContext, fainted_mon_handle: MonHandle) -> Result<()> {
+    let species = context
+        .as_battle_context()
+        .mon(fainted_mon_handle)?
+        .base_species
+        .clone();
+    let ev_yield = context
+        .battle()
+        .dex
+        .species
+        .get_by_id(&species)?
+        .data
+        .ev_yield
+        .clone();
+    let ev_yield = core_battle_effects::run_event_with_relay::<_, StatTable>(
+        context,
+        fxlang::BattleEvent::ModifyEvYield,
+        ev_yield,
+    );
+    for (stat, value) in ev_yield.entries() {
+        let current_ev_sum = context.mon().evs.sum();
+        let ev_limit = context.battle().format.rules.numeric_rules.ev_limit;
+        let new_ev_value = context.mon().evs.get(stat)
+            + (current_ev_sum < ev_limit)
+                .then(|| value.min((ev_limit - current_ev_sum) as u16))
+                .unwrap_or(0);
+        context.mon_mut().evs.set(stat, new_ev_value);
+    }
+    Mon::recalculate_stats(context, RecalculateStatsHpPolicy::DoNotUpdate)?;
+    Ok(())
+}
+
+/// Queues (or adds to) the experience action of one Mon.
+fn queue_experience(context: &mut MonContext, exp: u32) -> Result<()> {
+    let mon_handle = context.mon_handle();
+    match context
+        .battle_mut()
+        .queue
+        .find_action_mut(|action| match action {
+            Action::Experience(action) => action.mon == mon_handle,
+            _ => false,
+        }) {
+        Some(Action::Experience(action)) => {
+            action.exp += exp;
+        }
+        _ => {
+            let player_index = context.player().index;
+            let mon_index = context.mon().team_position;
+            let active = context.mon().active;
+            BattleQueue::insert_action_into_sorted_position(
+                context.as_battle_context_mut(),
+                Action::Experience(ExperienceAction {
+                    mon: mon_handle,
+                    player_index,
+                    mon_index,
+                    active,
+                    exp,
+                }),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Generation V's way of giving out experience for one fainted Mon (see
+/// [`ExperienceOptions::gen5`]), for each player on the other side on its own: the Mons that
+/// can gain (not fainted, not out of the battle) are the participants (fought the fainted Mon
+/// while active) and the Exp. Share holders (anywhere in the team). With no holder each
+/// participant gets the experience divided by the number of participants; with holders the
+/// participants divide it by twice their number and the holders by twice theirs (a
+/// participant holding one gets both; the holders get their half even when no participant is
+/// left standing). A Mon at level 100 still counts (it gains nothing: [`gain_experience`]).
+/// Every Mon gaining experience also gets the EV yield.
+fn give_out_experience_gen5(
+    context: &mut Context,
+    fainted_mon_handle: MonHandle,
+    foe_side: usize,
+) -> Result<()> {
+    let exp_share = Id::from_known("expshare");
+    // Mons by player, in team order: (handle, participated, holds an Exp. Share)
+    let mut players: Vec<(usize, Vec<(MonHandle, bool, bool)>)> = Vec::new();
+    for handle in context
+        .battle()
+        .all_mon_handles_on_side(foe_side)
+        .collect::<Vec<_>>()
+    {
+        let participated = context
+            .mon(fainted_mon_handle)?
+            .volatile_state
+            .foes_fought_while_active
+            .contains(&handle);
+        let context = context.mon_context(handle)?;
+        if !context.player().player_type.gains_experience()
+            || context.mon().exited.is_some()
+            || context.mon().hp == 0
+        {
+            continue;
+        }
+        let holds = context.mon().item.as_ref() == Some(&exp_share);
+        let player = context.player().index;
+        match players.iter_mut().find(|(p, _)| *p == player) {
+            Some((_, mons)) => mons.push((handle, participated, holds)),
+            None => players.push((player, Vec::from([(handle, participated, holds)]))),
+        }
+    }
+    for (_, mons) in players {
+        let participants = mons.iter().filter(|m| m.1).count() as u32;
+        let holders = mons.iter().filter(|m| m.2).count() as u32;
+        for (handle, participated, holds) in mons {
+            if !participated && !holds {
+                continue;
+            }
+            let mut context = context.mon_context(handle)?;
+            gain_evs_from(&mut context, fainted_mon_handle)?;
+            let mut exp = 0;
+            if participated {
+                let divisor = if holders > 0 { 2 * participants } else { participants };
+                exp += calculate_exp_gain_gen5(&mut context, fainted_mon_handle, divisor)?;
+            }
+            if holds {
+                exp += calculate_exp_gain_gen5(&mut context, fainted_mon_handle, 2 * holders)?;
+            }
+            queue_experience(&mut context, exp)?;
+        }
+    }
+    Ok(())
+}
+
 /// Schedules actions for giving out experience to all foe Mons after a Mon faints.
 pub fn give_out_experience(context: &mut Context, fainted_mon_handle: MonHandle) -> Result<()> {
     let foe_side = context.mon_context(fainted_mon_handle)?.foe_side().index;
+    let gen5 = context
+        .battle()
+        .all_mon_handles_on_side(foe_side)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .any(|handle| {
+            context.mon_context(handle).is_ok_and(|context| {
+                context.player().player_type.gains_experience()
+                    && context.player().player_options.experience.gen5
+            })
+        });
+    if gen5 {
+        return give_out_experience_gen5(context, fainted_mon_handle, foe_side);
+    }
     for foe_handle in context
         .battle()
         .all_mon_handles_on_side(foe_side)
@@ -4443,7 +4638,8 @@ pub fn give_out_experience(context: &mut Context, fainted_mon_handle: MonHandle)
             }
         };
         if participation_modifier == 0 {
-            return Ok(());
+            // Not this Mon: the others on the side may still gain experience.
+            continue;
         }
 
         // Update EVs now and recalculate stats.

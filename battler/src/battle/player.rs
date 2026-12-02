@@ -260,6 +260,14 @@ pub struct ExperienceOptions {
         ts(type = "string | number | [number, number] | null")
     )]
     pub custom_modifier: Option<Fraction<u32>>,
+
+    /// Generation V's rules (Black 2 / White 2) instead of the newer ones: a held Exp. Share
+    /// takes half of the experience (split among the holders, given whether or not they
+    /// battled), the participants split the other half (all of it with no holder), the
+    /// experience of a trainer's Mon is multiplied by 1.5, and friendship gives no bonus.
+    /// `share` is not used with these rules.
+    #[serde(default)]
+    pub gen5: bool,
 }
 
 /// Options for the player that are not specific to any player type.
