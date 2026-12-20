@@ -2422,6 +2422,16 @@ impl<'d> CoreBattle<'d> {
             }
         }
 
+        // An item aimed at a foe whose position is empty by the time it is used (the foe was
+        // caught or fainted earlier in the turn) goes to another foe still on the field, as a
+        // move's target does. No foe left: no target, and the item is not used.
+        if item_target == ItemTarget::Foe {
+            return Ok(context
+                .battle()
+                .active_mon_handles_on_side(context.foe_side().index)
+                .next());
+        }
+
         Ok(None)
     }
 
@@ -2475,9 +2485,10 @@ impl<'d> CoreBattle<'d> {
                 if target_location <= 0 {
                     return Ok(false);
                 }
+                // Target locations are 1-based, as a move's are.
                 Ok(Side::mon_in_position(
                     &mut context.foe_side_context()?,
-                    target_location as usize,
+                    target_location as usize - 1,
                 )?
                 .is_some())
             }

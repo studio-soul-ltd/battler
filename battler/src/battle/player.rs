@@ -2175,7 +2175,8 @@ impl Player {
         } else if target < 0 {
             Ok(context.player().mons.get((-target) as usize - 1).cloned())
         } else {
-            Side::mon_in_position(&mut context.foe_side_context()?, target as usize)
+            // Target locations are 1-based, as a move's are.
+            Side::mon_in_position(&mut context.foe_side_context()?, target as usize - 1)
         }
     }
 
