@@ -124,10 +124,9 @@
                 ["$has_inactive_not_stale = true", "break"]
               ],
               "$can_switch = false",
-              "$player_can_switch = func_call(can_switch: $mon.player)",
               "foreach $mon in func_call(all_mons_in_party: $player):",
               [
-                "if $player_can_switch and $mon.active and !$mon.trapped:",
+                "if $mon.active and !$mon.trapped and func_call(can_switch: $mon):",
                 ["$can_switch = true", "break"]
               ],
               "if $has_inactive_not_stale and $can_switch:",

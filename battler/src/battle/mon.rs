@@ -2398,6 +2398,11 @@ impl Mon {
         Ok(())
     }
 
+    /// Checks if the Mon may battle in the given field position of its player.
+    pub fn can_battle_in_position(&self, position: usize) -> bool {
+        self.field_position.is_none_or(|bound| bound == position)
+    }
+
     /// Checks if another of the player's Mons can take the Mon's place on the field.
     pub fn can_be_replaced(context: &MonContext) -> bool {
         context

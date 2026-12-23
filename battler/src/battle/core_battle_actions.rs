@@ -7353,6 +7353,8 @@ pub fn end_terastallization(context: &mut ApplyingEffectContext) -> Result<()> {
 /// Swapping positions is typically only legal in Doubles and Triples battles, in which all players
 /// are from the same Mon (thus, it appears the Mon switches across Mons on the entire side). Mons
 /// switching positions between players is IMPOSSIBLE.
+///
+/// Mons bound to one field position (`Mon::field_position`) cannot be swapped out of it.
 pub fn swap_position(
     context: &mut ApplyingEffectContext,
     new_position: usize,
@@ -7381,6 +7383,18 @@ pub fn swap_position(
         };
 
         if new_position == old_position {
+            return Ok(EventResult::Fail);
+        }
+
+        if !context.mon().can_battle_in_position(new_position) {
+            return Ok(EventResult::Fail);
+        }
+        if let Some(target) = target
+            && !context
+                .as_battle_context()
+                .mon(target)?
+                .can_battle_in_position(old_position)
+        {
             return Ok(EventResult::Fail);
         }
 

@@ -1282,7 +1282,7 @@ Healing Wish removes itself after it is used. Otherwise, it exists until consume
   },
   "effect": {
     "callbacks": {
-      "on_try_hit": ["require func_call(can_switch: $target.player)"]
+      "on_try_hit": ["require func_call(can_switch: $target)"]
     }
   },
   "condition": {
@@ -2480,7 +2480,7 @@ Emergency Exit is an ability that immediately switches out the Mon when its HP d
         "program": [
           "require $original_hp.is_defined else return",
           "require !$battle.ending else return",
-          "require func_call(can_switch: $target.player) else return",
+          "require func_call(can_switch: $target) else return",
           "require $target.hp != 0 else return",
           "require !$target.force_switch else return",
           "require !$target.needs_switch else return",

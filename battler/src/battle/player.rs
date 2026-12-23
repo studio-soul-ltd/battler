@@ -564,6 +564,18 @@ impl Player {
         dex: &Dex,
         registry: &BattleRegistry,
     ) -> Result<()> {
+        for mon in &team.members {
+            if let Some(position) = mon.field_position
+                && position >= self.active.len()
+            {
+                return Err(general_error(format!(
+                    "{} is bound to position {position}, but the player only has {}",
+                    mon.name,
+                    self.active.len(),
+                )));
+            }
+        }
+
         // Overwrite previously-registered Mons first.
         let mut mons = Vec::new();
         for pair in self
@@ -765,7 +777,7 @@ impl Player {
         Self::switchable_mon_handles(context).filter(move |mon_handle| {
             context
                 .mon(**mon_handle)
-                .is_ok_and(|mon| mon.field_position.is_none_or(|bound| bound == position))
+                .is_ok_and(|mon| mon.can_battle_in_position(position))
         })
     }
 
@@ -1215,10 +1227,9 @@ impl Player {
             None => (),
         }
 
-        if target_context
+        if !target_context
             .mon()
-            .field_position
-            .is_some_and(|bound| bound != active_mon_position)
+            .can_battle_in_position(active_mon_position)
         {
             return Err(general_error(format!(
                 "{} cannot battle in that position",
@@ -2176,11 +2187,6 @@ impl Player {
             }
         }
         Ok(false)
-    }
-
-    /// Checks if the player can switch.
-    pub fn can_switch(context: &PlayerContext) -> bool {
-        Self::switchable_mon_handles(context).count() > 0
     }
 
     /// Checks if the player can switch a Mon into the given field position.

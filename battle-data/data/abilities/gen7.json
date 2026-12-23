@@ -37,7 +37,7 @@
           "program": [
             "require $original_hp.is_defined else return",
             "require !$battle.ending else return",
-            "require func_call(can_switch: $target.player) else return",
+            "require func_call(can_switch: $target) else return",
             "require $target.hp != 0 else return",
             "require !$target.force_switch else return",
             "require !$target.needs_switch else return",

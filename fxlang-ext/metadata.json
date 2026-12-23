@@ -1848,12 +1848,12 @@
       "returns_item_from_list": false
     },
     "can_switch": {
-      "description": "Checks if a Mon can switch out.",
+      "description": "Checks if another of the player's Mons can take a Mon's place on the field.",
       "parameters": [
         {
-          "name": "player",
-          "type": "Player",
-          "description": "The player whose Mon to check.",
+          "name": "mon",
+          "type": "Mon",
+          "description": "The Mon to check.",
           "optional": false
         }
       ],
