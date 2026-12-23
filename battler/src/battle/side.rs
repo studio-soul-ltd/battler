@@ -6,7 +6,6 @@ use alloc::{
 use anyhow::Result;
 use battler_data::Id;
 use crate::common::HashMap;
-use num::Integer;
 use serde::{
     Deserialize,
     Serialize,
@@ -102,13 +101,13 @@ impl Side {
         context: &mut SideContext,
         position: usize,
     ) -> Result<Option<MonHandle>> {
-        let active_per_player = context.battle().format.battle_type.active_per_player();
-        let (player_position, position) = position.div_mod_floor(&active_per_player);
-        let player_context = match context.player_context(player_position) {
-            Err(_) => return Ok(None),
-            Ok(player_context) => player_context,
-        };
-        Ok(player_context.player().active_mon_handle(position))
+        let side = context.side().index;
+        Ok(context.battle().players_on_side(side).find_map(|player| {
+            let first = context
+                .battle()
+                .first_position_on_side(side, player.position);
+            player.active_mon_handle(position.checked_sub(first)?)
+        }))
     }
 
     /// Counts the number of Mons left on the side.

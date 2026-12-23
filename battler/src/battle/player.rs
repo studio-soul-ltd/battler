@@ -308,6 +308,14 @@ pub struct PlayerOptions {
     /// If the player cannot Terastallize, assuming Terastallization is allowed.
     #[serde(default)]
     pub cannot_terastallize: bool,
+
+    /// The number of Mons the player battles with at a time, instead of the battle type's (Multi
+    /// Battles only).
+    ///
+    /// For a Multi Battle with a different number of players on each side: two players against one
+    /// who has two Mons out.
+    #[serde(default)]
+    pub active_positions: Option<usize>,
 }
 
 /// A player's dex, noting what has previously been caught by the player.
@@ -491,7 +499,12 @@ impl Player {
         dex: &Dex,
         registry: &BattleRegistry,
     ) -> Result<Self> {
-        let active = vec![None; format.battle_type.active_per_player()];
+        let active = vec![
+            None;
+            data.player_options
+                .active_positions
+                .unwrap_or(format.battle_type.active_per_player())
+        ];
         let player_dex = PlayerDex {
             species: data
                 .dex

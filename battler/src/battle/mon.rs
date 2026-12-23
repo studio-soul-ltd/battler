@@ -1201,9 +1201,10 @@ impl Mon {
 
     fn position_on_side_by_active_position(context: &MonContext, active_position: usize) -> usize {
         let player = context.player();
-        let position = active_position
-            + player.position * context.battle().format.battle_type.active_per_player();
-        position
+        context
+            .battle()
+            .first_position_on_side(player.side, player.position)
+            + active_position
     }
 
     /// The Mon's current position on its side.
@@ -1213,8 +1214,8 @@ impl Mon {
     /// position.
     ///
     /// Side position is a zero-based integer index in the range `[0, active_mons)`, where
-    /// `active_mons` is the number of active Mons on the side. This is calculated by
-    /// `players_on_side * active_per_player`.
+    /// `active_mons` is the number of active Mons on the side
+    /// ([`CoreBattle::side_length`][`crate::battle::CoreBattle::side_length`]).
     pub fn position_on_side(context: &MonContext) -> Option<usize> {
         Some(Self::position_on_side_by_active_position(
             context,

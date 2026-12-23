@@ -4555,7 +4555,8 @@ fn queue_experience(context: &mut MonContext, exp: u32) -> Result<()> {
 /// [`ExperienceOptions::gen5`]), for each player on the other side on its own: the Mons that
 /// can gain (not fainted, not out of the battle) are the participants (fought the fainted Mon
 /// while active) and the Exp. Share holders (anywhere in the team). With no holder each
-/// participant gets the experience divided by the number of participants; with holders the
+/// participant gets the experience divided by the number of participants (an ally's Mons on the
+/// same side count, whoever gains: Generation V's Multi Battles); with holders the
 /// participants divide it by twice their number and the holders by twice theirs (a
 /// participant holding one gets both; the holders get their half even when no participant is
 /// left standing). A Mon at level 100 still counts (it gains nothing: [`gain_experience`]).
@@ -4568,6 +4569,8 @@ fn give_out_experience_gen5(
     let exp_share = Id::from_known("expshare");
     // Mons by player, in team order: (handle, participated, holds an Exp. Share)
     let mut players: Vec<(usize, Vec<(MonHandle, bool, bool)>)> = Vec::new();
+    // Participants on the whole side, allies' included.
+    let mut participants = 0;
     for handle in context
         .battle()
         .all_mon_handles_on_side(foe_side)
@@ -4579,10 +4582,13 @@ fn give_out_experience_gen5(
             .foes_fought_while_active
             .contains(&handle);
         let context = context.mon_context(handle)?;
-        if !context.player().player_type.gains_experience()
-            || context.mon().exited.is_some()
-            || context.mon().hp == 0
-        {
+        if context.mon().exited.is_some() || context.mon().hp == 0 {
+            continue;
+        }
+        if participated {
+            participants += 1;
+        }
+        if !context.player().player_type.gains_experience() {
             continue;
         }
         let holds = context.mon().item.as_ref() == Some(&exp_share);
@@ -4593,7 +4599,6 @@ fn give_out_experience_gen5(
         }
     }
     for (_, mons) in players {
-        let participants = mons.iter().filter(|m| m.1).count() as u32;
         let holders = mons.iter().filter(|m| m.2).count() as u32;
         for (handle, participated, holds) in mons {
             if !participated && !holds {

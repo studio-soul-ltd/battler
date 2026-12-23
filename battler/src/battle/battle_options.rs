@@ -303,8 +303,19 @@ impl CoreBattleOptions {
         Ok(())
     }
 
-    fn validate_player(&self, _: &SideData, _: &PlayerData) -> Result<()> {
-        Ok(())
+    fn validate_player(&self, _: &SideData, player: &PlayerData) -> Result<()> {
+        match player.player_options.active_positions {
+            None => Ok(()),
+            Some(0) => Err(general_error(format!(
+                "{} has no active positions",
+                player.name
+            ))),
+            Some(_) if self.format.battle_type == BattleType::Multi => Ok(()),
+            Some(_) => Err(general_error(format!(
+                "{} can only have its own number of active positions in a multi battle",
+                player.name
+            ))),
+        }
     }
 
     /// Validates the battle options.

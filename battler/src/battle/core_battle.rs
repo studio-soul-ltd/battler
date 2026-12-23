@@ -718,7 +718,27 @@ impl<'d> CoreBattle<'d> {
     }
 
     pub fn side_length(&self, side: &Side) -> usize {
-        self.players_on_side(side.index).count() * self.format.battle_type.active_per_player()
+        self.players_on_side(side.index)
+            .map(|player| player.total_active_positions())
+            .sum()
+    }
+
+    /// The side position of the first active position of the player in the given position on the
+    /// side.
+    ///
+    /// Players are positioned from left to right, each with their own number of active positions. A
+    /// position with no player (sides with an uneven number of players) counts as the battle type's
+    /// number of active positions.
+    pub fn first_position_on_side(&self, side: usize, player_position: usize) -> usize {
+        (0..player_position)
+            .map(|position| {
+                self.players_on_side(side)
+                    .find(|player| player.position == position)
+                    .map_or(self.format.battle_type.active_per_player(), |player| {
+                        player.total_active_positions()
+                    })
+            })
+            .sum()
     }
 
     // A.k.a., `mons_per_side`.
@@ -1124,16 +1144,12 @@ impl<'d> CoreBattle<'d> {
         // Before reporting player positions, shift players to try and center them as appropriate.
         for side in context.battle().side_indices() {
             let mut context = context.side_context(side)?;
-            let players_on_side = context
-                .battle()
-                .players_on_side(context.side().index)
-                .count();
-            let players_on_foe_side = context
-                .battle()
-                .players_on_side(context.foe_side().index)
-                .count();
-            if players_on_foe_side > players_on_side {
-                let shift_players_right_by = (players_on_foe_side - players_on_side) / 2;
+            let side_length = context.battle().side_length(context.side());
+            let foe_side_length = context.battle().side_length(context.foe_side());
+            if foe_side_length > side_length {
+                let active_per_player = context.battle().format.battle_type.active_per_player();
+                let shift_players_right_by =
+                    (foe_side_length - side_length) / active_per_player / 2;
                 if shift_players_right_by > 0 {
                     for player in context
                         .battle()
@@ -1900,6 +1916,15 @@ impl<'d> CoreBattle<'d> {
     }
 
     fn ensure_adjacency(context: &mut Context) -> Result<()> {
+        // Shifts are between positions of equal size. A side whose players have their own numbers
+        // of active positions (`PlayerOptions::active_positions`) is left as it stands.
+        if context
+            .battle()
+            .players()
+            .any(|player| player.player_options.active_positions.is_some())
+        {
+            return Ok(());
+        }
         let shifts = shift::shift_to_ensure_adjacency(
             context.battle().format.battle_type.active_per_player(),
             context.battle().format.rules.numeric_rules.adjacency_reach as usize,

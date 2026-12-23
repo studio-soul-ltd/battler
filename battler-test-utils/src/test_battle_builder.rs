@@ -187,6 +187,7 @@ impl TestBattleBuilder {
                 cannot_z_move: false,
                 cannot_dynamax: false,
                 cannot_terastallize: false,
+                active_positions: None,
             },
             team: TeamData::default(),
             dex: PlayerDex::default(),
@@ -225,6 +226,13 @@ impl TestBattleBuilder {
 
     pub fn with_team(mut self, player_id: &str, team: TeamData) -> Self {
         self.teams.insert(player_id.to_owned(), team);
+        self
+    }
+
+    pub fn with_active_positions(mut self, player_id: &str, active_positions: usize) -> Self {
+        if let Some(player) = self.players_mut().find(|player| player.id == player_id) {
+            player.player_options.active_positions = Some(active_positions);
+        }
         self
     }
 
