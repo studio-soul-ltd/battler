@@ -1409,13 +1409,38 @@ fn try_indirect_move(
 
     try_event!(try_move_result, Ok);
 
-    // Hit the first target, as a representative of the side.
+    // Hit one Mon, as a representative of the side.
     //
     // This lets us share the core move hit code between all types of moves.
     //
     // Note that if a move breaks its promise and actually applies a Mon effect, it will get applied
     // to this Mon. This should be viewed as undefined behavior.
-    move_hit_determine_success(context, &targets[0..1])
+    let representative = indirect_move_representative(context, targets)?;
+    move_hit_determine_success(context, &[representative])
+}
+
+/// The Mon that represents whatever an indirect move is used against.
+///
+/// Usually the first target. A side is still there when none of its Mons are left standing (they
+/// all fainted earlier in the turn and are replaced at the end of it), and in the games a move
+/// against a side or the field never looks for a target Mon: Stealth Rock works, and damages the
+/// Mons sent in next. A Mon that exited the field then represents its side, and the user represents
+/// its own side and the field.
+fn indirect_move_representative(
+    context: &ActiveMoveContext,
+    targets: &[MonHandle],
+) -> Result<MonHandle> {
+    if let Some(target) = targets.first() {
+        return Ok(*target);
+    }
+    match context.active_move().data.target {
+        MoveTarget::FoeSide => context
+            .battle()
+            .active_or_exited_mon_handles_on_side(context.foe_side().index)
+            .next()
+            .wrap_expectation("expected foe side to have had an active mon"),
+        _ => Ok(context.mon_handle()),
+    }
 }
 
 fn prepare_direct_move_against_targets(
