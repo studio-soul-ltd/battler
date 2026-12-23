@@ -556,7 +556,7 @@
     "effect": {
       "callbacks": {
         "on_try_hit": [
-          "require func_call(can_switch: $target.player) else return stopreportfail",
+          "require func_call(can_switch: $target) else return stopreportfail",
           "require !func_call(has_volatile: $target substitute) else return stopreportfail",
           "require $target.hp > ($target.max_hp / 2) and $target.max_hp != 1 else return stopreportfail"
         ],

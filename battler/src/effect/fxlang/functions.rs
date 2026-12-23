@@ -2801,12 +2801,18 @@ fn boost_table(mut context: FunctionContext) -> Result<Value> {
 
 /// Checks if a Mon can switch out.
 ///
-/// @param {[`ValueType::Player`]} player The player whose Mon to check.
+/// @param {[`ValueType::Mon`] | [`ValueType::Player`]} mon The Mon to check, or a player: whether
+/// any Mon of theirs can.
 /// @returns {[`ValueType::Boolean`]} Whether the Mon can switch.
 fn can_switch(mut context: FunctionContext) -> Result<Value> {
-    let player_index = context
+    let subject = context
         .pop_front()
-        .wrap_expectation("missing player")?
+        .wrap_expectation("missing mon or player")?;
+    if let Value::Mon(mon_handle) = subject {
+        let context = context.mon_context(mon_handle)?;
+        return Ok(Value::Boolean(Mon::can_be_replaced(&context)));
+    }
+    let player_index = subject
         .player_index()
         .wrap_error_with_message("invalid player")?;
     Ok(Value::Boolean(Player::can_switch(

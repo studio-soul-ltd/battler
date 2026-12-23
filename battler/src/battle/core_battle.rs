@@ -1503,11 +1503,12 @@ impl<'d> CoreBattle<'d> {
                         .field_positions()
                         .map(|(pos, _)| pos)
                         .collect::<Vec<_>>();
-                    for (mon, position) in Player::switchable_mon_handles(&context)
-                        .cloned()
-                        .zip(field_positions.into_iter())
-                        .collect::<Vec<_>>()
-                    {
+                    for position in field_positions {
+                        let mon =
+                            Player::switchable_mon_handles_for_position(&context, position).next();
+                        let Some(mon) = mon.cloned() else {
+                            continue;
+                        };
                         let mut context = context.mon_context(mon)?;
                         core_battle_actions::switch_in(&mut context, position, None, false)?;
                     }
@@ -1805,47 +1806,35 @@ impl<'d> CoreBattle<'d> {
                 }
             }
 
-            let needs_switch = Player::needs_switch(&context)?;
-            let can_switch = Player::can_switch(&context);
-            if needs_switch {
-                if !can_switch {
-                    // Switch can't happen, so unset the switch flag.
-                    for mon in context
-                        .player()
-                        .active_or_exited_mon_handles()
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .into_iter()
-                    {
+            if Player::needs_switch(&context)? {
+                for (position, mon) in context
+                    .player()
+                    .field_positions_with_active_or_exited_mon()
+                    .map(|(position, mon)| (position, *mon))
+                    .collect::<Vec<_>>()
+                {
+                    if !Player::can_switch_into_position(&context, position) {
+                        // Switch can't happen, so unset the switch flag.
                         context.mon_mut(mon)?.switch_state.needs_switch = None;
+                        continue;
                     }
-                } else {
-                    // Switch out will occur mid turn.
-                    for mon in context
-                        .player()
-                        .active_or_exited_mon_handles()
-                        .cloned()
-                        .collect::<Vec<_>>()
-                    {
-                        let mut context = context.mon_context(mon)?;
-                        if let Some(switch_type) = context.mon().switch_state.needs_switch {
-                            core_battle_actions::switch_out(
-                                &mut context,
-                                switch_type.copy_volatile(),
-                            )?;
 
-                            // Mon may have fainted here.
-                            Self::faint_messages(context.as_battle_context_mut())?;
-                            if context.battle().ending {
-                                return Ok(());
-                            }
+                    // Switch out will occur mid turn.
+                    let mut context = context.mon_context(mon)?;
+                    if let Some(switch_type) = context.mon().switch_state.needs_switch {
+                        core_battle_actions::switch_out(&mut context, switch_type.copy_volatile())?;
+
+                        // Mon may have fainted here.
+                        Self::faint_messages(context.as_battle_context_mut())?;
+                        if context.battle().ending {
+                            return Ok(());
                         }
                     }
-
-                    // At this point, maybe the Mon that was going to switch fainted, so we should
-                    // double check if the player still needs a switch.
-                    some_switch_needed = some_switch_needed || Player::needs_switch(&context)?;
                 }
+
+                // At this point, maybe the Mon that was going to switch fainted, so we should
+                // double check if the player still needs a switch.
+                some_switch_needed = some_switch_needed || Player::needs_switch(&context)?;
             }
         }
 
@@ -2230,22 +2219,28 @@ impl<'d> CoreBattle<'d> {
         )
     }
 
-    /// Selects a random switchable Mon from the player.
-    pub fn random_switchable(context: &mut Context, player: usize) -> Result<Option<MonHandle>> {
+    /// Selects a random Mon from the player that can switch into the given field position.
+    pub fn random_switchable(
+        context: &mut Context,
+        player: usize,
+        position: usize,
+    ) -> Result<Option<MonHandle>> {
         let prng = context.battle_mut().prng.as_mut();
         // SAFETY: PRNG is completely disjoint from the iterator created below.
         let prng = unsafe { mem::transmute(prng) };
         Ok(rand_util::sample_iter(
             prng,
-            Player::switchable_mon_handles(&context.player_context(player)?),
+            Player::switchable_mon_handles_for_position(&context.player_context(player)?, position),
         )
         .cloned())
     }
 
-    /// Selects a random switchable Mon from the player, excluding the given team positions.
+    /// Selects a random Mon from the player that can switch into the given field position,
+    /// excluding the given team positions.
     pub fn random_switchable_excluding_team_positions<I>(
         context: &mut Context,
         player: usize,
+        position: usize,
         exclude: I,
     ) -> Result<Option<MonHandle>>
     where
@@ -2258,7 +2253,7 @@ impl<'d> CoreBattle<'d> {
 
         let context = context.player_context(player)?;
         let mut switchables = Vec::new();
-        for mon_handle in Player::switchable_mon_handles(&context)
+        for mon_handle in Player::switchable_mon_handles_for_position(&context, position)
             .cloned()
             .collect::<Vec<_>>()
         {

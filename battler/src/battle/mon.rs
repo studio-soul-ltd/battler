@@ -687,6 +687,9 @@ pub struct Mon {
     /// The position on the player's team considering switches throughout the battle.
     pub effective_team_position: usize,
 
+    /// The only field position the Mon may battle in, if it is bound to one (Duotone).
+    pub field_position: Option<usize>,
+
     pub base_stored_stats: StatTable,
     pub ivs: StatTable,
     pub evs: StatTable,
@@ -845,6 +848,7 @@ impl Mon {
             old_active_position: None,
             team_position,
             effective_team_position: team_position,
+            field_position: data.field_position,
             base_stored_stats: StatTable::default(),
             ivs: data.ivs,
             evs: data.evs,
@@ -1869,7 +1873,7 @@ impl Mon {
             locked_into_move: false,
         };
 
-        let can_switch = Player::can_switch(context.as_player_context_mut());
+        let can_switch = Self::can_be_replaced(context);
         if can_switch && context.mon().next_turn_state.trapped {
             request.trapped = true;
         }
@@ -2392,6 +2396,17 @@ impl Mon {
                 .set_effect_order(item_order);
         }
         Ok(())
+    }
+
+    /// Checks if another of the player's Mons can take the Mon's place on the field.
+    pub fn can_be_replaced(context: &MonContext) -> bool {
+        context
+            .mon()
+            .active_position
+            .or(context.mon().old_active_position)
+            .is_some_and(|position| {
+                Player::can_switch_into_position(context.as_player_context(), position)
+            })
     }
 
     /// Switches the Mon out of its active position.

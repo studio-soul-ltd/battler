@@ -198,7 +198,7 @@ pub fn switch_out(
     context: &mut MonContext,
     copy_volatile_type: Option<CopyVolatileType>,
 ) -> Result<bool> {
-    if !Player::can_switch(context.as_player_context()) {
+    if !Mon::can_be_replaced(context) {
         return Ok(false);
     }
     if !context.mon().active || context.mon().hp == 0 {
@@ -2876,7 +2876,7 @@ pub fn drag_in(context: &mut PlayerContext, position: usize) -> Result<EventResu
     );
 
     let player = context.player().index;
-    let mon = CoreBattle::random_switchable(context.as_battle_context_mut(), player)?;
+    let mon = CoreBattle::random_switchable(context.as_battle_context_mut(), player, position)?;
     let mut context = match mon {
         None => return Ok(EventResult::Fail),
         Some(mon) => context.mon_context(mon)?,
@@ -3025,9 +3025,7 @@ fn apply_move_effects(
                 }
 
                 if hit_effect.force_switch {
-                    let outcome = if Player::can_switch(
-                        target_context.target_mon_context()?.as_player_context(),
-                    ) {
+                    let outcome = if Mon::can_be_replaced(&target_context.target_mon_context()?) {
                         MoveOutcomeOnTarget::EventResult(EventResult::Advance)
                     } else {
                         MoveOutcomeOnTarget::EventResult(EventResult::Fail)
@@ -3134,7 +3132,7 @@ fn apply_move_effects(
             if let Some(switch_type) = context.active_move().data.user_switch
                 && (!switch_type.if_hit() || (target.outcome.hit() && hit_effect_outcome.hit()))
             {
-                let outcome = if Player::can_switch(context.as_player_context()) {
+                let outcome = if Mon::can_be_replaced(context.as_mon_context()) {
                     MoveOutcomeOnTarget::EventResult(EventResult::Advance)
                 } else {
                     MoveOutcomeOnTarget::EventResult(EventResult::Fail)
@@ -3446,10 +3444,7 @@ fn apply_secondary_effects(
 /// Forces the target to switch out at the end of the move.
 pub fn force_switch(context: &mut ApplyingEffectContext) -> Result<EventResult> {
     let mut context = context.target_context()?;
-    if !context.mon().active
-        || context.mon().hp == 0
-        || !Player::can_switch(context.as_player_context())
-    {
+    if !context.mon().active || context.mon().hp == 0 || !Mon::can_be_replaced(&context) {
         return Ok(EventResult::Fail);
     }
 

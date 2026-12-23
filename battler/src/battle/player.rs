@@ -757,6 +757,18 @@ impl Player {
         })
     }
 
+    /// Creates an iterator over all Mons that can be switched into the given field position.
+    pub fn switchable_mon_handles_for_position<'p, 'c, 'b, 'd>(
+        context: &'p PlayerContext<'_, 'c, 'b, 'd>,
+        position: usize,
+    ) -> impl Iterator<Item = &'p MonHandle> + Captures<'d> + Captures<'b> + Captures<'c> {
+        Self::switchable_mon_handles(context).filter(move |mon_handle| {
+            context
+                .mon(**mon_handle)
+                .is_ok_and(|mon| mon.field_position.is_none_or(|bound| bound == position))
+        })
+    }
+
     /// Creates an iterator over all Mons that can be selected for the given reason.
     pub fn selectable_mon_handles<'p, 'c, 'b, 'd>(
         context: &'p PlayerContext<'_, 'c, 'b, 'd>,
@@ -877,30 +889,40 @@ impl Player {
         self.request = None;
     }
 
-    /// Counts the number of Mons that must switch out.
-    pub fn count_must_switch_out(context: &mut PlayerContext) -> usize {
+    /// The field positions with a Mon that must switch out.
+    pub fn positions_needing_switch(context: &PlayerContext) -> Vec<usize> {
         context
             .player()
-            .active_or_exited_mon_handles()
-            .filter(|mon_handle| {
+            .field_positions_with_active_or_exited_mon()
+            .filter(|(_, mon_handle)| {
                 context
                     .mon(**mon_handle)
                     .is_ok_and(|mon| mon.switch_state.needs_switch.is_some())
             })
-            .count()
+            .map(|(position, _)| position)
+            .collect()
     }
 
-    /// Counts the number of Mons that can switch in.
-    pub fn count_can_switch_in(context: &mut PlayerContext) -> usize {
-        Self::switchable_mon_handles(context)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .map(|mon_handle| {
+    /// Counts how many of the given field positions can be filled at once by switching Mons in.
+    ///
+    /// A position with a Mon bound to it (see [`Mon::field_position`][`crate::battle::Mon`])
+    /// takes one of those; the others share the Mons that may battle anywhere.
+    pub fn count_positions_to_fill(context: &PlayerContext, positions: &[usize]) -> usize {
+        let bound = Self::switchable_mon_handles(context)
+            .filter_map(|mon_handle| context.mon(*mon_handle).ok()?.field_position)
+            .collect::<HashSet<_>>();
+        let unbound = Self::switchable_mon_handles(context)
+            .filter(|mon_handle| {
                 context
-                    .mon(*mon_handle)
-                    .is_ok_and(|mon| mon.exited.is_none())
+                    .mon(**mon_handle)
+                    .is_ok_and(|mon| mon.field_position.is_none())
             })
-            .count()
+            .count();
+        let own = positions
+            .iter()
+            .filter(|position| bound.contains(*position))
+            .count();
+        own + unbound.min(positions.len() - own)
     }
 
     /// Counts the number of Mons that must be selected.
@@ -949,10 +971,9 @@ impl Player {
         let mut choice = ChoiceState::new();
         match context.player().request_type() {
             Some(RequestType::Switch) => {
-                let must_switch_out = Self::count_must_switch_out(context);
-                let can_switch_in = Self::count_can_switch_in(context);
-                let switches = must_switch_out.min(can_switch_in);
-                let passes = must_switch_out - switches;
+                let must_switch_out = Self::positions_needing_switch(context);
+                let switches = Self::count_positions_to_fill(context, &must_switch_out);
+                let passes = must_switch_out.len() - switches;
                 choice.forced_switches_left = switches;
                 choice.forced_passes_left = passes;
             }
@@ -1165,6 +1186,7 @@ impl Player {
                 let switch_to = CoreBattle::random_switchable_excluding_team_positions(
                     context.as_battle_context_mut(),
                     player,
+                    active_mon_position,
                     exclude,
                 )?
                 .wrap_expectation("no mons can be switched in at random")?;
@@ -1191,6 +1213,17 @@ impl Player {
                 return Err(general_error("you cannot switch to a caught mon"));
             }
             None => (),
+        }
+
+        if target_context
+            .mon()
+            .field_position
+            .is_some_and(|bound| bound != active_mon_position)
+        {
+            return Err(general_error(format!(
+                "{} cannot battle in that position",
+                target_context.mon().name,
+            )));
         }
 
         if context
@@ -2148,6 +2181,11 @@ impl Player {
     /// Checks if the player can switch.
     pub fn can_switch(context: &PlayerContext) -> bool {
         Self::switchable_mon_handles(context).count() > 0
+    }
+
+    /// Checks if the player can switch a Mon into the given field position.
+    pub fn can_switch_into_position(context: &PlayerContext, position: usize) -> bool {
+        Self::switchable_mon_handles_for_position(context, position).count() > 0
     }
 
     /// Checks if the player can escape, irrespective of individual Mons.

@@ -117,4 +117,11 @@ pub struct MonData {
     /// affix's effect state as `param`.
     #[serde(default)]
     pub affixes: Vec<String>,
+    /// The only one of its player's field positions this Mon may battle in (Duotone).
+    ///
+    /// For one player who holds the teams of two people battling side by side: each person's Mons
+    /// only ever stand in that person's position, and a position whose own Mons are all gone stays
+    /// empty although the other person still has Mons left. If unset, the Mon battles anywhere.
+    #[serde(default)]
+    pub field_position: Option<usize>,
 }
