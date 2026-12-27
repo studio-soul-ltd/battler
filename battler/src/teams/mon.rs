@@ -124,4 +124,11 @@ pub struct MonData {
     /// empty although the other person still has Mons left. If unset, the Mon battles anywhere.
     #[serde(default)]
     pub field_position: Option<usize>,
+    /// Base stats of this Mon's own, in place of its species' (Duotone).
+    ///
+    /// Its stats are worked out from them wherever they are for its own species: at the start, on
+    /// a new level, when it switches. In any other species or forme (Transform, a forme change) it
+    /// has that species' base stats. The HP in it is ignored: base HP is always the species'.
+    #[serde(default)]
+    pub base_stats: Option<StatTable>,
 }

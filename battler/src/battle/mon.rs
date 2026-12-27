@@ -690,6 +690,9 @@ pub struct Mon {
     /// The only field position the Mon may battle in, if it is bound to one (Duotone).
     pub field_position: Option<usize>,
 
+    /// Base stats of the Mon's own (Duotone): [`Self::base_stats_as`] says when they count.
+    pub base_stats: Option<StatTable>,
+
     pub base_stored_stats: StatTable,
     pub ivs: StatTable,
     pub evs: StatTable,
@@ -849,6 +852,7 @@ impl Mon {
             team_position,
             effective_team_position: team_position,
             field_position: data.field_position,
+            base_stats: data.base_stats,
             base_stored_stats: StatTable::default(),
             ivs: data.ivs,
             evs: data.evs,
@@ -2060,6 +2064,19 @@ impl Mon {
         Ok(())
     }
 
+    /// The base stats the Mon has as the given species: its own ones if that is what it is (see
+    /// [`MonData::base_stats`]), with the species' HP; else the species'.
+    fn base_stats_as(&self, species: &Species) -> StatTable {
+        match &self.base_stats {
+            Some(own) if species.id() == &self.original_base_species => {
+                let mut stats = own.clone();
+                stats.hp = species.data.base_stats.hp;
+                stats
+            }
+            _ => species.data.base_stats.clone(),
+        }
+    }
+
     /// Recalculates a Mon's base stats.
     ///
     /// Should only be used when a Mon levels up.
@@ -2074,7 +2091,7 @@ impl Mon {
             .get_by_id(&context.mon().base_species)?;
 
         let mut stats = calculate_mon_stats(
-            &species.data.base_stats,
+            &context.mon().base_stats_as(&species),
             &context.mon().ivs,
             &context.mon().evs,
             context.mon().level,
@@ -2201,7 +2218,7 @@ impl Mon {
             .get_by_id(&context.mon().volatile_state.species)?;
 
         let mut stats = calculate_mon_stats(
-            &species.data.base_stats,
+            &context.mon().base_stats_as(&species),
             &context.mon().ivs,
             &context.mon().evs,
             context.mon().level,
