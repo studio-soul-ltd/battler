@@ -242,7 +242,12 @@ pub fn switch_in(
 
     let mon_handle = context.mon_handle();
     let mut copied_volatiles = None;
-    if let Some(previous_mon) = context.player().active_or_exited_mon_handle(position) {
+    // A Mon revived in its own position still holds it, so it replaces nobody.
+    let previous_mon = context
+        .player()
+        .active_or_exited_mon_handle(position)
+        .filter(|previous_mon| *previous_mon != mon_handle);
+    if let Some(previous_mon) = previous_mon {
         let mut context = context.as_battle_context_mut().mon_context(previous_mon)?;
         if context.mon().hp > 0 {
             if let Some(previous_mon_switch_type) = context.mon().switch_state.needs_switch {
@@ -6303,6 +6308,10 @@ pub fn player_use_item_internal(
 }
 
 /// Revives a fainted Mon.
+///
+/// A Mon that still holds its position on the field (nobody replaced it) is switched back into it
+/// immediately. Otherwise, nothing would ever ask for a switch there, since the Mon is no longer
+/// fainted.
 pub fn revive(context: &mut ApplyingEffectContext, hp: u16) -> Result<u16> {
     if context.target().exited != Some(MonExitType::Fainted) {
         return Ok(0);
@@ -6312,6 +6321,12 @@ pub fn revive(context: &mut ApplyingEffectContext, hp: u16) -> Result<u16> {
     let source = context.source_handle();
     core_battle_logs::revive(&mut context.target_context()?, Some(effect), source)?;
     let hp = Mon::revive(&mut context.target_context()?, hp)?;
+
+    let mut context = context.target_context()?;
+    let mon_handle = context.mon_handle();
+    if let Some(position) = context.player().active_or_exited_position(&mon_handle) {
+        switch_in(&mut context, position, None, false)?;
+    }
 
     Ok(hp)
 }
