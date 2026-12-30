@@ -262,8 +262,7 @@ fn make_doubles_battle(team_1: TeamData, team_2: TeamData) -> Result<PublicCoreB
 
 #[test]
 fn revived_mon_returns_to_its_own_position() {
-    let mut battle =
-        make_doubles_battle(doubles_team(false).unwrap(), team().unwrap()).unwrap();
+    let mut battle = make_doubles_battle(doubles_team(false).unwrap(), team().unwrap()).unwrap();
     assert_matches::assert_matches!(battle.start(), Ok(()));
 
     assert_matches::assert_matches!(

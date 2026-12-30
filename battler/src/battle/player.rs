@@ -2149,6 +2149,27 @@ impl Player {
                     }
                 }
 
+                // No move has a Mon to target. Target an empty position instead, which any player may
+                // choose; the move fails.
+                let positions = context.battle().max_side_length() as isize;
+                for (slot, _) in request
+                    .moves
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, move_slot)| !move_slot.disabled)
+                {
+                    for target in (1..=positions).chain((1..=positions).map(|target| -target)) {
+                        let choice = MoveChoice {
+                            slot,
+                            target: Some(target),
+                            ..Default::default()
+                        };
+                        if Self::choose_move(context.as_player_context_mut(), choice).is_ok() {
+                            return Ok(());
+                        }
+                    }
+                }
+
                 // We have exhausted all options for some reason. Normally the battle engine should
                 // instruct us to Struggle in this case, so this error is unexpected.
                 Err(general_error("no move was valid during random selection"))
