@@ -6311,7 +6311,7 @@ pub fn player_use_item_internal(
 ///
 /// A Mon that still holds its position on the field (nobody replaced it) is switched back into it
 /// immediately. Otherwise, nothing would ever ask for a switch there, since the Mon is no longer
-/// fainted.
+/// fainted. It cannot act again this turn: an action it had not taken when it fainted is dropped.
 pub fn revive(context: &mut ApplyingEffectContext, hp: u16) -> Result<u16> {
     if context.target().exited != Some(MonExitType::Fainted) {
         return Ok(0);
@@ -6325,6 +6325,7 @@ pub fn revive(context: &mut ApplyingEffectContext, hp: u16) -> Result<u16> {
     let mut context = context.target_context()?;
     let mon_handle = context.mon_handle();
     if let Some(position) = context.player().active_or_exited_position(&mon_handle) {
+        context.battle_mut().queue.cancel_action(mon_handle);
         switch_in(&mut context, position, None, false)?;
     }
 

@@ -205,3 +205,56 @@ fn revival_blessing_randomall_revives_fainted_mon() {
     );
     assert_matches::assert_matches!(battle.set_player_choice("player-2", "pass;pass"), Ok(()));
 }
+
+#[test]
+fn revived_mon_does_not_take_the_action_it_fainted_before() {
+    // Quaxly is the slowest: it faints before its own move, then Pawmot revives it, all in one
+    // turn.
+    let mut team_1 = team().unwrap();
+    team_1.members.truncate(2);
+    team_1.members[1].moves = Vec::from_iter(["Splash".to_owned()]);
+    team_1.members[1].level = 1;
+    let mut team_2 = team().unwrap();
+    team_2.members[0].species = "Electrode".to_owned();
+    let mut battle = make_battle(0, team_1, team_2).unwrap();
+    assert_matches::assert_matches!(battle.start(), Ok(()));
+
+    assert_matches::assert_matches!(
+        battle.set_player_choice("player-1", "move 0;move 0"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(
+        battle.set_player_choice("player-2", "move 1,2;pass"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(battle.set_player_choice("player-1", "select 1"), Ok(()));
+
+    let expected_logs = serde_json::from_str::<Vec<LogMatch>>(
+        r#"[
+            "move|mon:Pawmot,player-2,1|name:Thunderbolt|target:Quaxly,player-1,2",
+            "supereffective|mon:Quaxly,player-1,2",
+            "split|side:0",
+            "damage|mon:Quaxly,player-1,2|health:0",
+            "damage|mon:Quaxly,player-1,2|health:0",
+            "faint|mon:Quaxly,player-1,2",
+            "move|mon:Pawmot,player-1,1|name:Revival Blessing|target:Pawmot,player-1,1",
+            "itemend|mon:Pawmot,player-1,1|item:Leppa Berry|eat",
+            "restorepp|mon:Pawmot,player-1,1|move:Revival Blessing|by:1|from:item:Leppa Berry",
+            "continue",
+            "revive|mon:Quaxly,player-1|from:move:Revival Blessing|of:Pawmot,player-1,1",
+            "split|side:0",
+            "sethp|mon:Quaxly,player-1|health:6/12",
+            "sethp|mon:Quaxly,player-1|health:50/100",
+            "split|side:0",
+            ["switch", "player-1", "Quaxly"],
+            ["switch", "player-1", "Quaxly"],
+            "residual",
+            "turn|turn:2"
+        ]"#,
+    )
+    .unwrap();
+    assert_logs_since_turn_eq(&battle, 1, &expected_logs);
+
+    // It acts again from the next turn.
+    assert_matches::assert_matches!(battle.set_player_choice("player-1", "pass;move 0"), Ok(()));
+}

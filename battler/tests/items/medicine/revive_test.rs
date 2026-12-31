@@ -246,8 +246,16 @@ fn doubles_team(reserve: bool) -> Result<TeamData> {
 }
 
 fn make_doubles_battle(team_1: TeamData, team_2: TeamData) -> Result<PublicCoreBattle<'static>> {
+    make_battle_of_type(BattleType::Doubles, team_1, team_2)
+}
+
+fn make_battle_of_type(
+    battle_type: BattleType,
+    team_1: TeamData,
+    team_2: TeamData,
+) -> Result<PublicCoreBattle<'static>> {
     TestBattleBuilder::new()
-        .with_battle_type(BattleType::Doubles)
+        .with_battle_type(battle_type)
         .with_seed(0)
         .with_team_validation(false)
         .with_pass_allowed(true)
@@ -351,4 +359,101 @@ fn revived_mon_with_its_position_taken_stays_in_the_party() {
     )
     .unwrap();
     assert_logs_since_turn_eq(&battle, 2, &expected_logs);
+}
+
+#[test]
+fn revived_mon_can_faint_again_on_entry() {
+    // Gyarados comes back with half its health, and Stealth Rock takes all of that.
+    let mut trainer = team().unwrap();
+    trainer.members[0].moves = Vec::from_iter(["Stealth Rock".to_owned()]);
+    let mut protagonist = doubles_team(false).unwrap();
+    protagonist.members[0].species = "Volcarona".to_owned();
+    let mut battle = make_doubles_battle(protagonist, trainer).unwrap();
+    assert_matches::assert_matches!(battle.start(), Ok(()));
+
+    assert_matches::assert_matches!(
+        battle.set_player_choice("protagonist", "move 0,1;pass"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(battle.set_player_choice("trainer", "move 0;pass"), Ok(()));
+    assert_matches::assert_matches!(
+        battle.set_player_choice("protagonist", "item revive,-1"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(battle.set_player_choice("trainer", "pass;pass"), Ok(()));
+
+    let expected_logs = serde_json::from_str::<Vec<LogMatch>>(
+        r#"[
+            "useitem|player:protagonist|name:Revive|target:Gyarados,protagonist",
+            "revive|mon:Gyarados,protagonist|from:item:Revive",
+            "split|side:0",
+            "sethp|mon:Gyarados,protagonist|health:72/145",
+            "sethp|mon:Gyarados,protagonist|health:50/100",
+            "split|side:0",
+            ["switch", "protagonist", "Gyarados"],
+            ["switch", "protagonist", "Gyarados"],
+            "split|side:0",
+            "damage|mon:Gyarados,protagonist,1|from:move:Stealth Rock|health:0",
+            "damage|mon:Gyarados,protagonist,1|from:move:Stealth Rock|health:0",
+            "faint|mon:Gyarados,protagonist,1",
+            "residual",
+            "turn|turn:3"
+        ]"#,
+    )
+    .unwrap();
+    assert_logs_since_turn_eq(&battle, 2, &expected_logs);
+
+    // Its position is empty again, and the battle goes on with the other Mon.
+    assert_matches::assert_matches!(battle.set_player_choice("protagonist", "move 0"), Ok(()));
+}
+
+#[test]
+fn revived_mon_returns_to_its_own_position_in_triples() {
+    let mut battle = make_battle_of_type(
+        BattleType::Triples,
+        doubles_team(true).unwrap(),
+        doubles_team(true).unwrap(),
+    )
+    .unwrap();
+    assert_matches::assert_matches!(battle.start(), Ok(()));
+
+    assert_matches::assert_matches!(
+        battle.set_player_choice("protagonist", "move 0,2;pass;pass"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(
+        battle.set_player_choice("trainer", "pass;pass;pass"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(
+        battle.set_player_choice("protagonist", "item revive,-1;pass"),
+        Ok(())
+    );
+    assert_matches::assert_matches!(
+        battle.set_player_choice("trainer", "pass;pass;pass"),
+        Ok(())
+    );
+
+    let expected_logs = serde_json::from_str::<Vec<LogMatch>>(r#"[
+            "useitem|player:protagonist|name:Revive|target:Gyarados,protagonist",
+            "revive|mon:Gyarados,protagonist|from:item:Revive",
+            "split|side:0",
+            "sethp|mon:Gyarados,protagonist|health:77/155",
+            "sethp|mon:Gyarados,protagonist|health:50/100",
+            "split|side:0",
+            ["switch", "protagonist", "Gyarados"],
+            ["switch", "protagonist", "Gyarados"],
+            "activate|mon:Gyarados,protagonist,1|ability:Intimidate",
+            "unboost|mon:Pikachu,trainer,2|stat:atk|by:1|from:ability:Intimidate|of:Gyarados,protagonist,1",
+            "unboost|mon:Pichu,trainer,3|stat:atk|by:1|from:ability:Intimidate|of:Gyarados,protagonist,1",
+            "residual",
+            "turn|turn:3"
+        ]"#).unwrap();
+    assert_logs_since_turn_eq(&battle, 2, &expected_logs);
+
+    // All three can act again.
+    assert_matches::assert_matches!(
+        battle.set_player_choice("protagonist", "move 1;move 0;move 0"),
+        Ok(())
+    );
 }
